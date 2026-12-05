@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>LIVE Ride Game Demo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#111;font-family:sans-serif}
+body{display:flex;flex-direction:column}
+#c{flex:1;width:100%;min-height:0;display:block}
+#bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#1c1c24}
+button{flex:1;padding:11px 4px;border:0;border-radius:8px;background:#34344a;color:#fff;font-size:14px}
+button.on{background:#e0356b}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar">
+ <button data-t="dj" class="on">DJ ကား</button>
+ <button data-t="boat">လှေ</button>
+ <button data-t="train">ရထား</button>
+ <div style="flex-basis:100%"></div>
+ <button id="join">💬 စီးမယ်</button>
+ <button id="gift">🎁 Gift</button>
+ <button id="hide">ခလုတ်ဖျောက်</button>
+</div>
+<script>
+var cv=document.getElementById('c'),g=cv.getContext('2d');
+var W=360,H=640,s=1,ox=0,oy=0;
+var SEATS=20,riders=[],vips=[],msgs=[],progress=0,trips=0,theme='dj',t=0,boost=0,last=0;
+var TITLES={dj:'DJ ပါတီကား',boat:'မြစ်ကြောင်း လှေခရီး',train:'ပျော်ရွှင်ရထား'};
+
+function resize(){
+  var r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  cv.width=r.width*d;cv.height=r.height*d;
+  s=Math.min(cv.width/W,cv.height/H);
+  ox=(cv.width-W*s)/2;oy=(cv.height-H*s)/2;
+}
+window.addEventListener('resize',resize);
+
+function note(m){msgs.unshift({m:m,life:5});if(msgs.length>3)msgs.pop();}
+
+/* TikTok နဲ့ ချိတ်တဲ့အခါ ဒီ function နှစ်ခုကို ခေါ်ပါ */
+window.onComment=function(name,text){
+  if(String(text).indexOf('စီးမယ်')<0)return;
+  if(riders.indexOf(name)>=0)return;
+  if(riders.length>=SEATS){note(name+' ကားပြည့်နေပါပြီ');return;}
+  riders.push(name);note(name+' တက်လာပါပြီ');
+};
+window.onGift=function(name){
+  vips.unshift(name);if(vips.length>6)vips.pop();
+  boost=4;note('🎁 '+name+' VIP ဖြစ်ပါပြီ');
+};
+
+function box(x,y,w,h,col,r){
+  r=r||0;g.fillStyle=col;g.beginPath();
+  g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);
+  g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.fill();
+}
+function dot(x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
+function text(m,x,y,size,col){
+  g.fillStyle=col||'#fff';g.font='bold '+size+'px sans-serif';
+  g.textAlign='center';g.textBaseline='middle';g.fillText(m,x,y);
+}
+function wheel(x,y,r){
+  dot(x,y,r,'#15151a');dot(x,y,r*0.55,'#ccc');
+  g.strokeStyle='#555';g.lineWidth=2;g.beginPath();
+  var a=t*6;g.moveTo(x-Math.cos(a)*r*.5,y-Math.sin(a)*r*.5);
+  g.lineTo(x+Math.cos(a)*r*.5,y+Math.sin(a)*r*.5);g.stroke();
+}
+function sky(a,b){
+  var q=g.createLinearGradient(0,0,0,H);q.addColorStop(0,a);q.addColorStop(1,b);
+  g.fillStyle=q;g.fillRect(0,0,W,H);
+}
+function passengers(x,y,cols,dx,dy){
+  for(var i=0;i<SEATS;i++){
+    var px=x+(i%cols)*dx,py=y+Math.floor(i/cols)*dy;
+    if(i<riders.length){
+      var b=Math.sin(t*(theme=='dj'?10:4)+i)*2;
+      dot(px,py+b,7,'hsl('+(i*47%360)+',75%,70%)');
+      dot(px-2.5,py+b-1,1,'#222');dot(px+2.5,py+b-1,1,'#222');
+      text(Array.from(riders[i]).slice(0,5).join(''),px,py+13,7);
+    }else dot(px,py,5,'rgba(255,255,255,.25)');
+  }
+}
+
+function djTruck(){
+  sky('#12002e','#5b1478');
+  for(var i=0;i<6;i++){
+    g.fillStyle='hsla('+((i*60+t*80)%360)+',100%,60%,.18)';
+    var x=30+i*60,e=x+Math.sin(t*2+i)*110;
+    g.beginPath();g.moveTo(x,150);g.lineTo(e-30,500);g.lineTo(e+30,500);g.fill();
+  }
+  box(0,500,W,140,'#23232d');
+  for(i=0;i<6;i++)box(((i*80-t*120)%480+480)%480-60,545,40,5,'#fff');
+  var y=Math.sin(t*12)*1.5;
+  box(20,350+y,250,130,'#d81b60',10);box(268,390+y,72,90,'#ffb300',14);
+  box(290,400+y,40,30,'#9ee7ff',6);
+  [45,245].forEach(function(x){
+    box(x-22,282+y,44,68,'#111',6);
+    dot(x,300+y,9,'#555');dot(x,328+y,14+Math.sin(t*14)*2,'#666');dot(x,328+y,5,'#222');
+  });
+  dot(145,300+y,13,'#ffd2a6');
+  g.strokeStyle='#0ff';g.lineWidth=4;g.beginPath();g.arc(145,298+y,15,3.14,6.28);g.stroke();
+  box(105,314+y,80,36,'#333',5);dot(124,330+y,10,'#0ff');dot(166,330+y,10,'#0ff');
+  for(i=0;i<20;i++){
+    var h=8+Math.abs(Math.sin(t*7+i*1.7))*20;
+    box(30+i*11.5,476+y-h,8,h,'hsl('+(i*18)+',100%,60%)');
+  }
+  passengers(48,368+y,5,48,22);
+  wheel(70,488,24);wheel(215,488,24);wheel(305,488,22);
+}
+
+function boat(){
+  sky('#6ec6ff','#ffe0b2');
+  dot(300,215,30,'#fff59d');
+  for(var i=0;i<7;i++)dot(((i*90-t*15)%630+630)%630-90,420,60,'#66a35c');
+  box(0,420,W,220,'#1976b8');
+  var y=Math.sin(t*2)*5;
+  g.fillStyle='#8d5524';g.beginPath();
+  g.moveTo(15,430+y);g.lineTo(345,415+y);g.lineTo(300,505+y);g.lineTo(60,505+y);g.fill();
+  box(55,310+y,250,16,'#c62828',8);
+  box(65,325+y,6,100,'#5d4037');box(290,325+y,6,100,'#5d4037');
+  passengers(90,345+y,5,45,28);
+  for(i=0;i<24;i++){
+    box(((i*47-t*40)%400+400)%400-30,505+(i%5)*18+Math.sin(t*3+i)*3,26,3,'rgba(255,255,255,.5)',2);
+  }
+}
+
+function train(){
+  sky('#ff8a65','#ffecb3');
+  for(var i=0;i<6;i++){
+    var x=((i*100-t*60)%600+600)%600-100;
+    box(x+20,420,10,60,'#6d4c41');dot(x+25,410,28,'#43a047');
+  }
+  box(0,480,W,160,'#8d6e63');box(0,500,W,5,'#444');
+  for(i=0;i<14;i++)box(((i*30-t*90)%420+420)%420-30,506,14,8,'#4e342e');
+  var y=Math.sin(t*9);
+  box(8,350+y,262,125,'#00897b',10);box(8,342+y,262,14,'#004d40',6);
+  box(274,375+y,72,100,'#e53935',12);box(318,335+y,18,42,'#333',3);
+  box(286,390+y,32,30,'#fff3c4',5);box(268,445+y,10,8,'#333');
+  for(i=0;i<4;i++)dot(327-((t*35+i*22)%88),320-((t*20+i*13)%52),9+i*2,'rgba(255,255,255,.7)');
+  passengers(36,372+y,5,52,26);
+  [40,90,185,235,295,328].forEach(function(x){wheel(x,486,15);});
+}
+
+function hud(){
+  text(TITLES[theme],W/2,32,24,'#ffe066');
+  box(20,58,320,10,'rgba(0,0,0,.45)',5);box(20,58,Math.max(10,320*progress),10,'#ffca28',5);
+  box(20,80,320,30,'rgba(0,0,0,.55)',15);
+  text('ထိုင်ခုံ '+riders.length+'/'+SEATS+'   VIP '+vips.length+'   ခရီးစဉ် '+trips,W/2,95,13);
+  text('"စီးမယ်" လို့ရေးပြီး တက်ပါ • 🎁 = VIP',W/2,128,13);
+  msgs.forEach(function(m,i){
+    box(40,145+i*28,280,24,'rgba(0,0,0,.55)',12);text(m.m,W/2,157+i*28,12);
+  });
+  vips.forEach(function(n,i){
+    var x=40+i*56;
+    dot(x,248,15,'#ffd54f');text('★',x,248,16,'#7a4f00');
+    text(Array.from(n).slice(0,7).join(''),x,270,9,'#fff');
+  });
+}
+
+function frame(now){
+  var dt=Math.min((now-last)/1000||0,.05);last=now;
+  t+=dt*(boost>0?1.8:1);boost-=dt;
+  progress+=dt/90;
+  if(progress>=1){progress=0;trips++;riders=[];note('ဆိုက်ပါပြီ၊ ခရီးစဉ်အသစ် စပါမယ်');}
+  msgs.forEach(function(m){m.life-=dt;});
+  msgs=msgs.filter(function(m){return m.life>0;});
+  g.setTransform(1,0,0,1,0,0);g.fillStyle='#111';g.fillRect(0,0,cv.width,cv.height);
+  g.setTransform(s,0,0,s,ox,oy);
+  g.save();g.beginPath();g.rect(0,0,W,H);g.clip();
+  ({dj:djTruck,boat:boat,train:train})[theme]();
+  hud();g.restore();
+  requestAnimationFrame(frame);
+}
+
+var NAMES=['Aye','Mg Mg','Su Su','Ko Ko','Hnin','Zaw','Thiri','Phyo','Nanda','May'],n=0;
+function fake(){n++;return NAMES[n%NAMES.length]+' '+n;}
+document.querySelectorAll('[data-t]').forEach(function(b){
+  b.onclick=function(){
+    theme=b.getAttribute('data-t');
+    document.querySelectorAll('[data-t]').forEach(function(x){x.className=x==b?'on':'';});
+  };
+});
+document.getElementById('join').onclick=function(){onComment(fake(),'စီးမယ်');};
+document.getElementById('gift').onclick=function(){onGift(fake());};
+document.getElementById('hide').onclick=function(){
+  document.getElementById('bar').style.display='none';resize();
+};
+cv.onclick=function(){document.getElementById('bar').style.display='flex';resize();};
+resize();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LIVE Games</title>
+<style>
+body{margin:0;padding:24px 16px;background:#14121f;color:#fff;font-family:sans-serif;text-align:center}
+input,button{box-sizing:border-box;width:100%;max-width:360px;display:block;margin:12px auto;padding:15px;border:0;border-radius:10px;font-size:17px}
+button{background:#e0356b;color:#fff}
+</style>
+</head>
+<body>
+<h2>LIVE Games</h2>
+<p>TikTok username ထည့်ပြီး game ရွေးပါ</p>
+<input id="u" placeholder="@username" autocapitalize="off">
+<button data-g="dj">DJ ပါတီကား</button>
+<button data-g="boat">လှေခရီး</button>
+<button data-g="train">ရထား</button>
+<script>
+var u=document.getElementById('u');
+try{u.value=localStorage.getItem('u')||'';}catch(e){}
+document.querySelectorAll('button').forEach(function(b){
+  b.onclick=function(){
+    var n=u.value.replace('@','').trim().toLowerCase();
+    if(!/^[a-z0-9._]{2,30}$/.test(n)){alert('username မှန်အောင် ထည့်ပါ');return;}
+    try{localStorage.setItem('u',n);}catch(e){}
+    location.href='/play?user='+encodeURIComponent(n)+'&game='+b.getAttribute('data-g');
+  };
+});
+</script>
+</body>
+</html>
